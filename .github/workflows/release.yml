@@ -82,22 +82,22 @@ jobs:
           YouTube の動画を Windows 11 に個人用に保存するアプリの最初のバージョンです。
 
           ### ダウンロードと使い方
-          1. 下の `$env:ZIP` をダウンロードして、好きなフォルダにすべて展開する
-          2. `YtSaverWin.exe` をダブルクリックして起動する（.NET のインストールは不要）
+          1. 下の ``$env:ZIP`` をダウンロードして、好きなフォルダにすべて展開する
+          2. ``YtSaverWin.exe`` をダブルクリックして起動する（.NET のインストールは不要）
           3. YouTube の URL を貼り付けて「情報取得」→ 画質を選んで「ダウンロード」
 
           初回起動時に SmartScreen の「Windows によって PC が保護されました」が出たら、「詳細情報」→「実行」で起動できます（署名していないためです）。
 
           ### 入っているもの
-          - `YtSaverWin.exe`（アプリ本体、.NET 8 同梱）
-          - `tools/yt-dlp.exe`（yt-dlp $ytdlp）
-          - `tools/ffmpeg.exe`（映像と音声の結合用、BtbN win64 GPL ビルド）
-          - `tools/deno.exe`（yt-dlp が YouTube の JS チャレンジを解くのに使うランタイム）
+          - ``YtSaverWin.exe``（アプリ本体、.NET 8 同梱）
+          - ``tools/yt-dlp.exe``（yt-dlp $ytdlp）
+          - ``tools/ffmpeg.exe``（映像と音声の結合用、BtbN win64 GPL ビルド）
+          - ``tools/deno.exe``（yt-dlp が YouTube の JS チャレンジを解くのに使うランタイム）
 
           ### v0.1 の機能
           - URL（watch / youtu.be / Shorts / ライブ）からタイトル・チャンネル・長さ・サムネイルを表示
           - 画質: 最高画質 / 1080p / 720p / 480p（MP4）
-          - 保存先の既定は `ダウンロード\YTDL`（変更可）
+          - 保存先の既定は ``ダウンロード\YTDL``（変更可）
           - 進捗（％・速度・残り時間）、キャンセル、ログ表示
           - 「yt-dlp を更新」ボタン
 
