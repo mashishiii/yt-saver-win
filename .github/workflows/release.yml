@@ -1,0 +1,110 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Publish (win-x64 self-contained single file)
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0' }
+          dotnet publish src/YtSaverWin.App/YtSaverWin.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=$version -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem publish
+
+      - name: Download yt-dlp, ffmpeg, deno
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path publish/tools, dl | Out-Null
+
+          # yt-dlp（公式リリース）
+          Invoke-WebRequest -Uri 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe' -OutFile publish/tools/yt-dlp.exe
+
+          # ffmpeg（BtbN の Windows 64bit GPL ビルド）
+          Invoke-WebRequest -Uri 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip' -OutFile dl/ffmpeg.zip
+          Expand-Archive -Path dl/ffmpeg.zip -DestinationPath dl/ffmpeg -Force
+          $ffmpeg = Get-ChildItem -Path dl/ffmpeg -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (-not $ffmpeg) { throw 'ffmpeg.exe not found in archive' }
+          Copy-Item $ffmpeg.FullName publish/tools/ffmpeg.exe
+
+          # deno（yt-dlp が YouTube の JS チャレンジを解くのに使う。yt-dlp.exe と同じ tools フォルダに置くと自動で見つかる）
+          Invoke-WebRequest -Uri 'https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip' -OutFile dl/deno.zip
+          Expand-Archive -Path dl/deno.zip -DestinationPath dl/deno -Force
+          $deno = Get-ChildItem -Path dl/deno -Recurse -Filter deno.exe | Select-Object -First 1
+          if (-not $deno) { throw 'deno.exe not found in archive' }
+          Copy-Item $deno.FullName publish/tools/deno.exe
+
+          foreach ($f in 'publish/YtSaverWin.exe','publish/tools/yt-dlp.exe','publish/tools/ffmpeg.exe','publish/tools/deno.exe') {
+            if (-not (Test-Path $f)) { throw "missing $f" }
+          }
+          & publish/tools/yt-dlp.exe --version
+          & publish/tools/deno.exe --version
+          Get-ChildItem -Recurse publish | Select-Object FullName, Length | Format-Table -AutoSize
+
+      - name: Package zip
+        shell: pwsh
+        run: |
+          $name = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'dev' }
+          Copy-Item README.md publish/README.md
+          $zip = "yt-saver-win-$name-win-x64.zip"
+          Compress-Archive -Path publish/* -DestinationPath $zip -Force
+          "ZIP=$zip" | Out-File -Append $env:GITHUB_ENV
+          Get-Item $zip | Select-Object Name, Length
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ytdlp = (& publish/tools/yt-dlp.exe --version).Trim()
+          $notes = @"
+          ## YT保存 Windows 版 $env:GITHUB_REF_NAME
+
+          YouTube の動画を Windows 11 に個人用に保存するアプリの最初のバージョンです。
+
+          ### ダウンロードと使い方
+          1. 下の `$env:ZIP` をダウンロードして、好きなフォルダにすべて展開する
+          2. `YtSaverWin.exe` をダブルクリックして起動する（.NET のインストールは不要）
+          3. YouTube の URL を貼り付けて「情報取得」→ 画質を選んで「ダウンロード」
+
+          初回起動時に SmartScreen の「Windows によって PC が保護されました」が出たら、「詳細情報」→「実行」で起動できます（署名していないためです）。
+
+          ### 入っているもの
+          - `YtSaverWin.exe`（アプリ本体、.NET 8 同梱）
+          - `tools/yt-dlp.exe`（yt-dlp $ytdlp）
+          - `tools/ffmpeg.exe`（映像と音声の結合用、BtbN win64 GPL ビルド）
+          - `tools/deno.exe`（yt-dlp が YouTube の JS チャレンジを解くのに使うランタイム）
+
+          ### v0.1 の機能
+          - URL（watch / youtu.be / Shorts / ライブ）からタイトル・チャンネル・長さ・サムネイルを表示
+          - 画質: 最高画質 / 1080p / 720p / 480p（MP4）
+          - 保存先の既定は `ダウンロード\YTDL`（変更可）
+          - 進捗（％・速度・残り時間）、キャンセル、ログ表示
+          - 「yt-dlp を更新」ボタン
+
+          プレイリスト、MP3、字幕、YouTube 以外のサイトは対象外です。
+
+          > YouTube の利用規約では、公式機能以外でのダウンロードは禁止されています。個人利用に限り、自分の動画やダウンロードが許可された動画だけに使ってください。
+          "@
+          $notes = ($notes -split "\r?\n" | ForEach-Object { $_.Trim() }) -join "\n"
+          $notes | Out-File -Encoding utf8 notes.md
+          gh release create $env:GITHUB_REF_NAME $env:ZIP --title "YT保存 Windows 版 $env:GITHUB_REF_NAME" --notes-file notes.md

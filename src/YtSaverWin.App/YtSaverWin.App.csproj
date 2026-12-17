@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>YtSaverWin.App</RootNamespace>
+    <AssemblyName>YtSaverWin</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.1.0</Version>
+    <AssemblyTitle>YT保存</AssemblyTitle>
+    <Product>YT保存 (Windows)</Product>
+    <Description>個人用 YouTube 保存アプリ（yt-dlp / ffmpeg）</Description>
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\YtSaverWin.Core\YtSaverWin.Core.csproj" />
+  </ItemGroup>
+
+</Project>
